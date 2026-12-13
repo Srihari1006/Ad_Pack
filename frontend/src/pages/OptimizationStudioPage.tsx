@@ -1,8 +1,9 @@
-import { CheckSquare, Cpu, Play, Sparkles, Square } from 'lucide-react'
+import { CheckSquare, Cpu, Play, RefreshCw, Sparkles, Square } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { normalizeApiError } from '@/api/client'
 import { AlgorithmExplainer } from '@/components/optimization/AlgorithmExplainer'
 import { AlgorithmOutcomeCard } from '@/components/optimization/AlgorithmOutcomeCard'
+import { OptimizationSummaryBanner } from '@/components/optimization/OptimizationSummaryBanner'
 import { SelectionDiffMatrix } from '@/components/optimization/SelectionDiffMatrix'
 import {
   Alert,
@@ -16,6 +17,7 @@ import {
   EmptyState,
   FormField,
   Input,
+  PageHeader,
   Skeleton,
 } from '@/components/ui'
 import { useToast } from '@/hooks/useToast'
@@ -26,10 +28,12 @@ export function OptimizationStudioPage() {
   const {
     campaigns,
     campaignsLoading,
+    campaignsError,
     availableBudget,
     setAvailableBudget,
     currencyUnitLabel,
     optimizationHistory,
+    refreshCampaigns,
     seedWorkedExampleCampaigns,
     executeOptimization,
   } = useWorkspace()
@@ -53,6 +57,10 @@ export function OptimizationStudioPage() {
       : null,
   )
 
+  const parsedBudget = Number(budgetInput)
+  const isBudgetValid =
+    budgetInput.trim().length > 0 && Number.isInteger(parsedBudget) && parsedBudget >= 0
+
   const selectedCampaigns = useMemo(
     () => campaigns.filter((c) => !deselectedIds.has(c.id)),
     [campaigns, deselectedIds],
@@ -60,6 +68,11 @@ export function OptimizationStudioPage() {
 
   const totalSelectedCost = useMemo(
     () => selectedCampaigns.reduce((sum, item) => sum + item.cost, 0),
+    [selectedCampaigns],
+  )
+
+  const totalSelectedPotential = useMemo(
+    () => selectedCampaigns.reduce((sum, item) => sum + item.expected_revenue, 0),
     [selectedCampaigns],
   )
 
@@ -72,9 +85,13 @@ export function OptimizationStudioPage() {
     })
   }
 
+  function selectEligibleOnly() {
+    const cap = isBudgetValid ? parsedBudget : availableBudget
+    setDeselectedIds(new Set(campaigns.filter((c) => c.cost > cap).map((c) => c.id)))
+  }
+
   async function handleRunOptimization() {
-    const parsedBudget = Number(budgetInput)
-    if (!budgetInput.trim() || !Number.isInteger(parsedBudget) || parsedBudget < 0) {
+    if (!isBudgetValid) {
       setErrorMsg('Budget must be a non-negative integer (>= 0).')
       return
     }
@@ -117,17 +134,50 @@ export function OptimizationStudioPage() {
 
   return (
     <div className="space-y-6">
+      <PageHeader
+        badges={
+          <>
+            <Badge variant="blue">Greedy Baseline · O(n log n)</Badge>
+            <Badge variant="violet">0/1 Knapsack DP · O(nB)</Badge>
+            <Badge variant="neutral">{selectedCampaigns.length} Selected</Badge>
+          </>
+        }
+        actions={
+          <Button
+            variant="primary"
+            isLoading={running}
+            onClick={() => void handleRunOptimization()}
+            disabled={campaignsLoading || campaigns.length === 0}
+          >
+            {!running && <Play className="h-4 w-4" />}
+            <span>{running ? 'Running Solvers...' : 'Run Optimization'}</span>
+          </Button>
+        }
+      />
+
+      {campaignsError && (
+        <Alert variant="error" title="Could not load campaigns from backend">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{campaignsError}</span>
+            <Button variant="outline" size="xs" onClick={() => void refreshCampaigns()}>
+              <RefreshCw className="h-3 w-3" />
+              <span>Retry</span>
+            </Button>
+          </div>
+        </Alert>
+      )}
+
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
           <div>
             <CardTitle>Optimization Input Configuration</CardTitle>
             <CardDescription>
-              Configure total integer budget and choose candidate campaigns to run both solvers
+              Configure total integer budget and choose candidate sponsored listings to evaluate
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="blue">{selectedCampaigns.length} Selected</Badge>
-            <Badge variant="neutral">Candidate Cost: {totalSelectedCost}</Badge>
+            <Badge variant="blue">Candidate Cost: {totalSelectedCost}</Badge>
+            <Badge variant="emerald">Candidate Revenue: {totalSelectedPotential}</Badge>
           </div>
         </CardHeader>
 
@@ -136,7 +186,7 @@ export function OptimizationStudioPage() {
 
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div className="flex flex-wrap items-end gap-3">
-              <div className="w-40">
+              <div className="w-44">
                 <FormField label={`Available Budget (${currencyUnitLabel})`} htmlFor="studio-budget-input">
                   <Input
                     id="studio-budget-input"
@@ -144,6 +194,7 @@ export function OptimizationStudioPage() {
                     min={0}
                     step={1}
                     mono
+                    invalid={!isBudgetValid}
                     className="font-semibold"
                     value={budgetInput}
                     onChange={(e) => {
@@ -186,19 +237,18 @@ export function OptimizationStudioPage() {
               <Button
                 variant="outline"
                 size="sm"
+                onClick={selectEligibleOnly}
+                disabled={campaigns.length === 0}
+              >
+                Select Fitting Only
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setDeselectedIds(new Set(campaigns.map((c) => c.id)))}
                 disabled={selectedCampaigns.length === 0}
               >
                 Clear Selection
-              </Button>
-              <Button
-                variant="primary"
-                isLoading={running}
-                onClick={() => void handleRunOptimization()}
-                disabled={campaignsLoading || campaigns.length === 0}
-              >
-                {!running && <Play className="h-4 w-4" />}
-                <span>{running ? 'Optimizing...' : 'Run Optimization'}</span>
               </Button>
             </div>
           </div>
@@ -224,7 +274,7 @@ export function OptimizationStudioPage() {
                   }}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>Load A/B/C Example (B = 10)</span>
+                  <span>Load Demo A/B/C (B = 10)</span>
                 </Button>
               }
             />
@@ -232,6 +282,7 @@ export function OptimizationStudioPage() {
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {campaigns.map((c) => {
                 const checked = !deselectedIds.has(c.id)
+                const fitsBudget = isBudgetValid && c.cost <= parsedBudget
                 return (
                   <button
                     key={c.id}
@@ -260,6 +311,11 @@ export function OptimizationStudioPage() {
                         </p>
                       </div>
                     </div>
+                    {!fitsBudget && isBudgetValid && (
+                      <Badge variant="rose" className="shrink-0">
+                        &gt; B
+                      </Badge>
+                    )}
                   </button>
                 )
               })}
@@ -269,14 +325,42 @@ export function OptimizationStudioPage() {
       </Card>
 
       {running && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Skeleton className="h-72 w-full" />
-          <Skeleton className="h-72 w-full" />
+        <div className="space-y-4">
+          <Skeleton className="h-28 w-full" />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <Skeleton className="h-72 w-full" />
+            <Skeleton className="h-72 w-full" />
+          </div>
         </div>
+      )}
+
+      {!running && !latestResult && campaigns.length > 0 && (
+        <Card>
+          <CardContent>
+            <EmptyState
+              icon={Play}
+              title="Ready to compare Greedy vs. 0/1 Knapsack DP"
+              description={`You have ${selectedCampaigns.length} campaign(s) selected for budget B = ${
+                isBudgetValid ? parsedBudget : availableBudget
+              } ${currencyUnitLabel}. Click 'Run Optimization' to compute side-by-side results from the FastAPI backend.`}
+              action={
+                <Button variant="primary" size="sm" onClick={() => void handleRunOptimization()}>
+                  <Play className="h-3.5 w-3.5" />
+                  <span>Run Optimization Now</span>
+                </Button>
+              }
+            />
+          </CardContent>
+        </Card>
       )}
 
       {!running && latestResult && (
         <>
+          <OptimizationSummaryBanner
+            comparison={latestResult.response}
+            currencyUnitLabel={currencyUnitLabel}
+          />
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <AlgorithmOutcomeCard
               title="Greedy Baseline"
