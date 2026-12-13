@@ -6,6 +6,7 @@ import {
   Percent,
   Play,
   Plus,
+  RefreshCw,
   Trash2,
   TrendingUp,
 } from 'lucide-react'
@@ -22,6 +23,8 @@ import {
   YAxis,
 } from 'recharts'
 import { normalizeApiError } from '@/api/client'
+import { BenchmarkHistoryBar } from '@/components/benchmark/BenchmarkHistoryBar'
+import { BenchmarkSummaryCards } from '@/components/benchmark/BenchmarkSummaryCards'
 import { ChartCard } from '@/components/charts/ChartCard'
 import {
   CHART_AXIS_TICK,
@@ -40,6 +43,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  FormField,
   IconButton,
   Input,
   PageHeader,
@@ -87,6 +91,9 @@ export function BenchmarkLabPage() {
 
   const [running, setRunning] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [activeRecordId, setActiveRecordId] = useState<string | null>(
+    () => benchmarkHistory[0]?.id ?? null,
+  )
   const [activeSuite, setActiveSuite] = useState<BenchmarkSuiteResponse | null>(
     () => benchmarkHistory[0]?.suite ?? null,
   )
@@ -132,9 +139,11 @@ export function BenchmarkLabPage() {
     setErrorMsg(null)
     try {
       const response = await benchmarkService.runSuite({ cases })
+      const recordId = `bench-${Date.now()}`
       setActiveSuite(response)
+      setActiveRecordId(recordId)
       recordBenchmarkSuite({
-        id: `bench-${Date.now()}`,
+        id: recordId,
         timestamp: new Date().toISOString(),
         source: 'backend_measured',
         suite: response,
@@ -259,7 +268,13 @@ export function BenchmarkLabPage() {
 
       {errorMsg && (
         <Alert variant="error" title="Benchmark error">
-          {errorMsg}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{errorMsg}</span>
+            <Button variant="outline" size="xs" onClick={() => void handleRunBenchmark()}>
+              <RefreshCw className="h-3 w-3" />
+              <span>Retry Suite</span>
+            </Button>
+          </div>
         </Alert>
       )}
 
@@ -272,58 +287,66 @@ export function BenchmarkLabPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-            <Input
-              type="text"
-              controlSize="sm"
-              className="col-span-2"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Dataset label"
-              aria-label="Dataset label"
-            />
-            <Input
-              type="number"
-              controlSize="sm"
-              mono
-              min={1}
-              value={newCount}
-              onChange={(e) => setNewCount(e.target.value)}
-              placeholder="Campaigns (n)"
-              aria-label="Campaign count"
-            />
-            <Input
-              type="number"
-              controlSize="sm"
-              mono
-              min={0}
-              value={newBudget}
-              onChange={(e) => setNewBudget(e.target.value)}
-              placeholder="Budget (B)"
-              aria-label="Budget"
-            />
-            <Input
-              type="number"
-              controlSize="sm"
-              mono
-              value={newSeed}
-              onChange={(e) => setNewSeed(e.target.value)}
-              placeholder="Seed"
-              aria-label="Seed"
-            />
-            <div className="flex gap-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="lg:col-span-2">
+              <FormField label="Dataset Label" htmlFor="bench-label-input">
+                <Input
+                  id="bench-label-input"
+                  type="text"
+                  controlSize="sm"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="e.g. Stress (n=40, B=750)"
+                />
+              </FormField>
+            </div>
+            <FormField label="Campaigns (n)" htmlFor="bench-count-input">
               <Input
+                id="bench-count-input"
                 type="number"
                 controlSize="sm"
                 mono
                 min={1}
-                max={50}
-                className="w-16"
-                value={newReps}
-                onChange={(e) => setNewReps(e.target.value)}
-                placeholder="Reps"
-                aria-label="Repetitions"
+                value={newCount}
+                onChange={(e) => setNewCount(e.target.value)}
               />
+            </FormField>
+            <FormField label="Budget (B)" htmlFor="bench-budget-input">
+              <Input
+                id="bench-budget-input"
+                type="number"
+                controlSize="sm"
+                mono
+                min={0}
+                value={newBudget}
+                onChange={(e) => setNewBudget(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Random Seed" htmlFor="bench-seed-input">
+              <Input
+                id="bench-seed-input"
+                type="number"
+                controlSize="sm"
+                mono
+                value={newSeed}
+                onChange={(e) => setNewSeed(e.target.value)}
+              />
+            </FormField>
+            <div className="flex items-end gap-2">
+              <div className="w-20">
+                <FormField label="Reps" htmlFor="bench-reps-input">
+                  <Input
+                    id="bench-reps-input"
+                    type="number"
+                    controlSize="sm"
+                    mono
+                    min={1}
+                    max={50}
+                    value={newReps}
+                    onChange={(e) => setNewReps(e.target.value)}
+                  />
+                </FormField>
+              </div>
               <Button variant="outline" size="sm" onClick={handleAddCase} className="flex-1">
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add</span>
@@ -370,6 +393,15 @@ export function BenchmarkLabPage() {
         </CardContent>
       </Card>
 
+      <BenchmarkHistoryBar
+        history={benchmarkHistory}
+        activeId={activeRecordId}
+        onSelect={(record) => {
+          setActiveRecordId(record.id)
+          setActiveSuite(record.suite)
+        }}
+      />
+
       {running && (
         <div className="space-y-4">
           <Alert variant="info">
@@ -377,6 +409,7 @@ export function BenchmarkLabPage() {
             <code className="font-mono">time.perf_counter()</code> and{' '}
             <code className="font-mono">tracemalloc</code>...
           </Alert>
+          <BenchmarkSummaryCards results={[]} currencyUnitLabel={currencyUnitLabel} loading />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Skeleton className="h-64 w-full" />
             <Skeleton className="h-64 w-full" />
@@ -404,6 +437,11 @@ export function BenchmarkLabPage() {
 
       {!running && activeSuite && (
         <div className="space-y-6">
+          <BenchmarkSummaryCards
+            results={activeSuite.results}
+            currencyUnitLabel={currencyUnitLabel}
+          />
+
           <Alert variant="success" title="Measurement Methodology">
             <p>{activeSuite.methodology_note}</p>
             {activeSuite.saved_artifact_path && (
