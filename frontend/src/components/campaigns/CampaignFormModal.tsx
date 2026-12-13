@@ -3,10 +3,12 @@ import type { FormEvent } from 'react'
 import { normalizeApiError } from '@/api/client'
 import { Alert, Button, FormField, Input, Modal } from '@/components/ui'
 import type { Campaign, CampaignCreateInput, CampaignUpdateInput } from '@/types/campaign'
+import { validateCampaignForm } from '@/utils/campaignHelpers'
 
 interface CampaignFormModalProps {
   open: boolean
   editingCampaign: Campaign | null
+  availableBudget: number
   currencyUnitLabel: string
   onClose: () => void
   onCreate: (payload: CampaignCreateInput) => Promise<void>
@@ -23,6 +25,7 @@ interface FormErrors {
 
 function CampaignFormBody({
   editingCampaign,
+  availableBudget,
   currencyUnitLabel,
   onClose,
   onCreate,
@@ -41,41 +44,25 @@ function CampaignFormBody({
 
   const parsedCost = Number(cost)
   const parsedRevenue = Number(expectedRevenue)
-  const previewRatio =
-    Number.isInteger(parsedCost) &&
-    parsedCost > 0 &&
-    Number.isInteger(parsedRevenue) &&
-    parsedRevenue >= 0
-      ? (parsedRevenue / parsedCost).toFixed(2)
-      : '—'
-
-  function validate(): boolean {
-    const nextErrors: FormErrors = {}
-    if (!name.trim()) {
-      nextErrors.name = 'Campaign name is required.'
-    } else if (name.trim().length > 120) {
-      nextErrors.name = 'Campaign name must be 120 characters or fewer.'
-    }
-
-    if (!isEditing && customId.trim().length > 64) {
-      nextErrors.id = 'Campaign ID must be 64 characters or fewer.'
-    }
-
-    if (!cost.trim() || !Number.isInteger(parsedCost) || parsedCost <= 0) {
-      nextErrors.cost = 'Cost must be a positive integer (>= 1).'
-    }
-
-    if (!expectedRevenue.trim() || !Number.isInteger(parsedRevenue) || parsedRevenue < 0) {
-      nextErrors.expected_revenue = 'Expected revenue must be a non-negative integer (>= 0).'
-    }
-
-    setErrors(nextErrors)
-    return Object.keys(nextErrors).length === 0
-  }
+  const isCostValid = Number.isInteger(parsedCost) && parsedCost > 0
+  const isRevValid = Number.isInteger(parsedRevenue) && parsedRevenue >= 0
+  const previewRatio = isCostValid && isRevValid ? (parsedRevenue / parsedCost).toFixed(2) : '—'
+  const budgetSharePct =
+    isCostValid && availableBudget > 0 ? Math.round((parsedCost / availableBudget) * 100) : null
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (!validate()) return
+    const validation = validateCampaignForm({
+      isEditing,
+      customId,
+      name,
+      costRaw: cost,
+      revenueRaw: expectedRevenue,
+    })
+    if (Object.keys(validation.errors).length > 0) {
+      setErrors(validation.errors)
+      return
+    }
 
     setSubmitting(true)
     setErrors({})
@@ -83,16 +70,16 @@ function CampaignFormBody({
       if (isEditing && editingCampaign) {
         await onUpdate(editingCampaign.id, {
           name: name.trim(),
-          cost: parsedCost,
-          expected_revenue: parsedRevenue,
+          cost: validation.parsedCost,
+          expected_revenue: validation.parsedRevenue,
           category: category.trim() || null,
         })
       } else {
         await onCreate({
           id: customId.trim() || undefined,
           name: name.trim(),
-          cost: parsedCost,
-          expected_revenue: parsedRevenue,
+          cost: validation.parsedCost,
+          expected_revenue: validation.parsedRevenue,
           category: category.trim() || null,
         })
       }
@@ -149,9 +136,10 @@ function CampaignFormBody({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField
-          label={`Cost (${currencyUnitLabel})`}
+          label={`Advertising Cost (${currencyUnitLabel})`}
           htmlFor="campaign-cost-input"
           required
+          hint="Positive integer (>= 1)"
           error={errors.cost}
         >
           <Input
@@ -171,6 +159,7 @@ function CampaignFormBody({
           label={`Expected Revenue (${currencyUnitLabel})`}
           htmlFor="campaign-revenue-input"
           required
+          hint="Non-negative integer (>= 0)"
           error={errors.expected_revenue}
         >
           <Input
@@ -187,11 +176,23 @@ function CampaignFormBody({
         </FormField>
       </div>
 
-      <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/70">
-        <span className="text-slate-500 dark:text-slate-400">Preview Revenue / Cost Ratio</span>
-        <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
-          {previewRatio}x
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/70">
+        <span className="text-slate-500 dark:text-slate-400">
+          Preview ROI:{' '}
+          <strong className="font-mono text-blue-600 dark:text-blue-400">{previewRatio}x</strong>
         </span>
+        {budgetSharePct !== null && (
+          <span
+            className={`font-mono text-[11px] ${
+              parsedCost > availableBudget
+                ? 'font-semibold text-rose-500'
+                : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {budgetSharePct}% of B={availableBudget}
+            {parsedCost > availableBudget ? ' (Exceeds Budget)' : ''}
+          </span>
+        )}
       </div>
 
       <div className="flex justify-end gap-2.5 pt-2">
@@ -209,6 +210,7 @@ function CampaignFormBody({
 export function CampaignFormModal({
   open,
   editingCampaign,
+  availableBudget,
   currencyUnitLabel,
   onClose,
   onCreate,
@@ -225,6 +227,7 @@ export function CampaignFormModal({
         <CampaignFormBody
           key={editingCampaign?.id ?? 'new'}
           editingCampaign={editingCampaign}
+          availableBudget={availableBudget}
           currencyUnitLabel={currencyUnitLabel}
           onClose={onClose}
           onCreate={onCreate}
