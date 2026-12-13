@@ -81,7 +81,11 @@ export function ReportsHistoryPage() {
       run.result.revenue_gap,
       run.result.improvement_pct,
     ])
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')
+    const escapeCsv = (value: string | number) => {
+      const str = String(value)
+      return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
+    }
+    const csv = [headers.join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n')
     downloadBlob('adpack-optimization-history.csv', csv, 'text/csv;charset=utf-8;')
     pushToast({ title: 'Exported CSV report', variant: 'success' })
   }
@@ -153,53 +157,104 @@ export function ReportsHistoryPage() {
               description="Run an optimization in Optimization Studio to automatically log revenue gaps, utilization percentages, and selected campaign breakdowns here."
             />
           ) : (
-            <TableContainer>
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableHeaderCell>Timestamp</TableHeaderCell>
-                    <TableHeaderCell>Budget</TableHeaderCell>
-                    <TableHeaderCell>Greedy ({currencyUnitLabel})</TableHeaderCell>
-                    <TableHeaderCell>DP ({currencyUnitLabel})</TableHeaderCell>
-                    <TableHeaderCell>Utilization (G / DP)</TableHeaderCell>
-                    <TableHeaderCell>Revenue Gap</TableHeaderCell>
-                    <TableHeaderCell align="right">Inspect</TableHeaderCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {optimizationHistory.map((run) => (
-                    <TableRow key={run.id} interactive>
-                      <TableCell className="text-slate-600 dark:text-slate-300">
-                        {new Date(run.timestamp).toLocaleString()}
-                      </TableCell>
-                      <TableCell mono>{run.budget}</TableCell>
-                      <TableCell mono>
-                        {run.result.greedy.total_revenue} ({run.result.greedy.selected_campaign_ids.join(', ') || '—'})
-                      </TableCell>
-                      <TableCell mono className="font-semibold text-violet-600 dark:text-violet-400">
-                        {run.result.knapsack_dp.total_revenue} (
-                        {run.result.knapsack_dp.selected_campaign_ids.join(', ') || '—'})
-                      </TableCell>
-                      <TableCell mono>
-                        {run.result.greedy.budget_utilization_pct}% /{' '}
-                        {run.result.knapsack_dp.budget_utilization_pct}%
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={run.result.revenue_gap > 0 ? 'emerald' : 'neutral'}>
-                          +{run.result.revenue_gap} ({run.result.improvement_pct}%)
-                        </Badge>
-                      </TableCell>
-                      <TableCell align="right">
-                        <Button variant="outline" size="xs" onClick={() => setSelectedRun(run)}>
-                          <Eye className="h-3.5 w-3.5" />
-                          <span>Details</span>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <>
+              <div className="space-y-3 md:hidden">
+                {optimizationHistory.map((run) => (
+                  <div
+                    key={run.id}
+                    className="rounded-xl border border-slate-200/80 p-3.5 text-xs dark:border-slate-800"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-medium text-slate-900 dark:text-white">
+                          Budget {run.budget} {currencyUnitLabel}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          {new Date(run.timestamp).toLocaleString()}
+                        </p>
+                      </div>
+                      <Badge variant={run.result.revenue_gap > 0 ? 'emerald' : 'neutral'}>
+                        +{run.result.revenue_gap} ({run.result.improvement_pct}%)
+                      </Badge>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 font-mono dark:bg-slate-900/70">
+                      <div>
+                        <p className="text-[10px] font-sans text-slate-500 dark:text-slate-400">
+                          Greedy ({run.result.greedy.budget_utilization_pct}%)
+                        </p>
+                        <p className="mt-0.5 font-semibold text-blue-600 dark:text-blue-400">
+                          {run.result.greedy.total_revenue}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-sans text-slate-500 dark:text-slate-400">
+                          0/1 DP ({run.result.knapsack_dp.budget_utilization_pct}%)
+                        </p>
+                        <p className="mt-0.5 font-semibold text-violet-600 dark:text-violet-400">
+                          {run.result.knapsack_dp.total_revenue}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex justify-end">
+                      <Button variant="outline" size="xs" onClick={() => setSelectedRun(run)}>
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>Inspect Details</span>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block">
+                <TableContainer>
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableHeaderCell>Timestamp</TableHeaderCell>
+                        <TableHeaderCell>Budget</TableHeaderCell>
+                        <TableHeaderCell>Greedy ({currencyUnitLabel})</TableHeaderCell>
+                        <TableHeaderCell>DP ({currencyUnitLabel})</TableHeaderCell>
+                        <TableHeaderCell>Utilization (G / DP)</TableHeaderCell>
+                        <TableHeaderCell>Revenue Gap</TableHeaderCell>
+                        <TableHeaderCell align="right">Inspect</TableHeaderCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {optimizationHistory.map((run) => (
+                        <TableRow key={run.id} interactive>
+                          <TableCell className="text-slate-600 dark:text-slate-300">
+                            {new Date(run.timestamp).toLocaleString()}
+                          </TableCell>
+                          <TableCell mono>{run.budget}</TableCell>
+                          <TableCell mono>
+                            {run.result.greedy.total_revenue} ({run.result.greedy.selected_campaign_ids.join(', ') || '—'})
+                          </TableCell>
+                          <TableCell mono className="font-semibold text-violet-600 dark:text-violet-400">
+                            {run.result.knapsack_dp.total_revenue} (
+                            {run.result.knapsack_dp.selected_campaign_ids.join(', ') || '—'})
+                          </TableCell>
+                          <TableCell mono>
+                            {run.result.greedy.budget_utilization_pct}% /{' '}
+                            {run.result.knapsack_dp.budget_utilization_pct}%
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={run.result.revenue_gap > 0 ? 'emerald' : 'neutral'}>
+                              +{run.result.revenue_gap} ({run.result.improvement_pct}%)
+                            </Badge>
+                          </TableCell>
+                          <TableCell align="right">
+                            <Button variant="outline" size="xs" onClick={() => setSelectedRun(run)}>
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>Details</span>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

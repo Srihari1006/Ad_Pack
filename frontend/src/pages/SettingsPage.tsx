@@ -132,9 +132,11 @@ export function SettingsPage() {
           <CardDescription>Live FastAPI health probe and runtime environment details</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-xs">
-          <div className="flex items-center justify-between rounded-lg border border-slate-200/80 px-3.5 py-2.5 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 px-3.5 py-2.5 dark:border-slate-800">
             <span className="text-slate-500 dark:text-slate-400">API Base URL</span>
-            <code className="font-mono text-slate-900 dark:text-slate-100">{env.apiBaseUrl}</code>
+            <code className="break-all text-right font-mono text-slate-900 dark:text-slate-100">
+              {env.apiBaseUrl}
+            </code>
           </div>
           <div className="flex items-center justify-between rounded-lg border border-slate-200/80 px-3.5 py-2.5 dark:border-slate-800">
             <span className="text-slate-500 dark:text-slate-400">Health Status</span>

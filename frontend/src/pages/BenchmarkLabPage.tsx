@@ -569,73 +569,122 @@ export function BenchmarkLabPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <TableContainer>
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableHeaderCell>Dataset (Seed)</TableHeaderCell>
-                      <TableHeaderCell>n / B</TableHeaderCell>
-                      <TableHeaderCell>Greedy (Cost / Rev / #)</TableHeaderCell>
-                      <TableHeaderCell>DP (Cost / Rev / #)</TableHeaderCell>
-                      <TableHeaderCell>Higher Revenue</TableHeaderCell>
-                      <TableHeaderCell>Gain</TableHeaderCell>
-                      <TableHeaderCell>Runtime (G / DP ms)</TableHeaderCell>
-                      <TableHeaderCell>Est. Memory (KB)</TableHeaderCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {activeSuite.results.map((r) => (
-                      <TableRow key={`${r.dataset_name}-${r.seed}`} interactive>
-                        <TableCell>
-                          <p className="font-medium text-slate-900 dark:text-white">
-                            {r.dataset_name}
-                          </p>
-                          <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                            seed={r.seed} · reps={r.repetitions}
-                          </p>
-                        </TableCell>
-                        <TableCell mono>
-                          {r.campaign_count} / {r.budget}
-                        </TableCell>
-                        <TableCell mono>
+              <div className="space-y-3 md:hidden">
+                {activeSuite.results.map((r) => (
+                  <div
+                    key={`${r.dataset_name}-${r.seed}-mobile`}
+                    className="rounded-xl border border-slate-200/80 p-3.5 text-xs dark:border-slate-800"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-slate-900 dark:text-white">
+                          {r.dataset_name}
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          n={r.campaign_count} · B={r.budget} · seed={r.seed} · reps={r.repetitions}
+                        </p>
+                      </div>
+                      <Badge variant={r.revenue_gap > 0 ? 'emerald' : 'neutral'}>
+                        +{r.revenue_gap} ({r.improvement_pct}%)
+                      </Badge>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 font-mono dark:bg-slate-900/70">
+                      <div>
+                        <p className="font-sans text-[10px] text-slate-500 dark:text-slate-400">
+                          Greedy (Cost / Rev)
+                        </p>
+                        <p className="mt-0.5 text-blue-600 dark:text-blue-400">
                           {r.greedy_cost} / {r.greedy_revenue} ({r.greedy_selected_count})
-                        </TableCell>
-                        <TableCell mono className="font-semibold text-violet-600 dark:text-violet-400">
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                          {r.greedy_median_time_ms.toFixed(4)} ms · {r.greedy_peak_memory_kb ?? '—'} KB
+                        </p>
+                      </div>
+                      <div>
+                        <p className="font-sans text-[10px] text-slate-500 dark:text-slate-400">
+                          0/1 DP (Cost / Rev)
+                        </p>
+                        <p className="mt-0.5 font-semibold text-violet-600 dark:text-violet-400">
                           {r.dp_cost} / {r.dp_revenue} ({r.dp_selected_count})
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              r.higher_revenue_algorithm === 'knapsack_dp'
-                                ? 'violet'
-                                : r.higher_revenue_algorithm === 'greedy'
-                                  ? 'blue'
-                                  : 'neutral'
-                            }
-                          >
-                            {r.higher_revenue_algorithm === 'knapsack_dp'
-                              ? '0/1 Knapsack DP'
-                              : r.higher_revenue_algorithm === 'greedy'
-                                ? 'Greedy'
-                                : 'Tie'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={r.revenue_gap > 0 ? 'emerald' : 'neutral'}>
-                            +{r.revenue_gap} ({r.improvement_pct}%)
-                          </Badge>
-                        </TableCell>
-                        <TableCell mono>
-                          {r.greedy_median_time_ms.toFixed(4)} / {r.dp_median_time_ms.toFixed(4)}
-                        </TableCell>
-                        <TableCell mono>
-                          {r.greedy_peak_memory_kb ?? '—'} / {r.dp_peak_memory_kb ?? '—'}
-                        </TableCell>
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                          {r.dp_median_time_ms.toFixed(4)} ms · {r.dp_peak_memory_kb ?? '—'} KB
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block">
+                <TableContainer>
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableHeaderCell>Dataset (Seed)</TableHeaderCell>
+                        <TableHeaderCell>n / B</TableHeaderCell>
+                        <TableHeaderCell>Greedy (Cost / Rev / #)</TableHeaderCell>
+                        <TableHeaderCell>DP (Cost / Rev / #)</TableHeaderCell>
+                        <TableHeaderCell>Higher Revenue</TableHeaderCell>
+                        <TableHeaderCell>Gain</TableHeaderCell>
+                        <TableHeaderCell>Runtime (G / DP ms)</TableHeaderCell>
+                        <TableHeaderCell>Est. Memory (KB)</TableHeaderCell>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+                    </TableHead>
+                    <TableBody>
+                      {activeSuite.results.map((r) => (
+                        <TableRow key={`${r.dataset_name}-${r.seed}`} interactive>
+                          <TableCell>
+                            <p className="font-medium text-slate-900 dark:text-white">
+                              {r.dataset_name}
+                            </p>
+                            <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                              seed={r.seed} · reps={r.repetitions}
+                            </p>
+                          </TableCell>
+                          <TableCell mono>
+                            {r.campaign_count} / {r.budget}
+                          </TableCell>
+                          <TableCell mono>
+                            {r.greedy_cost} / {r.greedy_revenue} ({r.greedy_selected_count})
+                          </TableCell>
+                          <TableCell mono className="font-semibold text-violet-600 dark:text-violet-400">
+                            {r.dp_cost} / {r.dp_revenue} ({r.dp_selected_count})
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                r.higher_revenue_algorithm === 'knapsack_dp'
+                                  ? 'violet'
+                                  : r.higher_revenue_algorithm === 'greedy'
+                                    ? 'blue'
+                                    : 'neutral'
+                              }
+                            >
+                              {r.higher_revenue_algorithm === 'knapsack_dp'
+                                ? '0/1 Knapsack DP'
+                                : r.higher_revenue_algorithm === 'greedy'
+                                  ? 'Greedy'
+                                  : 'Tie'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={r.revenue_gap > 0 ? 'emerald' : 'neutral'}>
+                              +{r.revenue_gap} ({r.improvement_pct}%)
+                            </Badge>
+                          </TableCell>
+                          <TableCell mono>
+                            {r.greedy_median_time_ms.toFixed(4)} / {r.dp_median_time_ms.toFixed(4)}
+                          </TableCell>
+                          <TableCell mono>
+                            {r.greedy_peak_memory_kb ?? '—'} / {r.dp_peak_memory_kb ?? '—'}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </div>
             </CardContent>
           </Card>
         </div>
