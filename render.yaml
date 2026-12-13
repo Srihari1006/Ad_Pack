@@ -21,7 +21,7 @@
       - key: MAX_DP_BUDGET
         value: "100000"
       - key: CORS_ORIGINS
-        value: https://adpack-frontend.onrender.com
+        value: '["https://adpack-frontend.onrender.com"]'
 
   - type: web
     name: adpack-frontend
