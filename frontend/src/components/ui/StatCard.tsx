@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardContent } from '@/components/ui/Card'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 interface StatCardProps {
   label: string
@@ -9,6 +10,7 @@ interface StatCardProps {
   icon: LucideIcon
   accent?: 'blue' | 'violet' | 'emerald' | 'amber'
   badge?: string
+  loading?: boolean
 }
 
 const ICON_BG: Record<NonNullable<StatCardProps['accent']>, string> = {
@@ -25,6 +27,7 @@ export function StatCard({
   icon: Icon,
   accent = 'blue',
   badge,
+  loading = false,
 }: StatCardProps) {
   return (
     <Card className="hover:border-slate-300 dark:hover:border-slate-700">
@@ -37,13 +40,26 @@ export function StatCard({
             <Icon className="h-4 w-4" />
           </div>
         </div>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="font-mono text-xl font-bold whitespace-nowrap tracking-tight text-slate-900 tabular-nums dark:text-white">
-            {value}
-          </span>
-          {badge && <Badge variant={accent} className="shrink-0 whitespace-nowrap">{badge}</Badge>}
-        </div>
-        <p className="text-xs text-slate-500 dark:text-slate-400">{hint}</p>
+        {loading ? (
+          <>
+            <Skeleton className="h-7 w-28" />
+            <Skeleton className="h-3.5 w-40" />
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-mono text-xl font-bold whitespace-nowrap tracking-tight text-slate-900 tabular-nums dark:text-white">
+                {value}
+              </span>
+              {badge && (
+                <Badge variant={accent} className="shrink-0 whitespace-nowrap">
+                  {badge}
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{hint}</p>
+          </>
+        )}
       </CardContent>
     </Card>
   )
