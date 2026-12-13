@@ -1,0 +1,23 @@
+{
+  "worked_example": {
+    "description": "Official A/B/C counterexample where Greedy selects A (rev=10) while 0/1 Knapsack DP selects B+C (rev=12).",
+    "budget": 10,
+    "campaigns": [
+      { "id": "A", "name": "Campaign A (High-Ratio)", "cost": 6, "revenue": 10 },
+      { "id": "B", "name": "Campaign B (Display Slot)", "cost": 5, "revenue": 6 },
+      { "id": "C", "name": "Campaign C (Category Boost)", "cost": 5, "revenue": 6 }
+    ]
+  },
+  "marketplace_sample": {
+    "description": "Six-campaign marketplace sponsored-listing scenario for live demo walkthroughs.",
+    "budget": 50,
+    "campaigns": [
+      { "id": "M1", "name": "Electronics Flash Banner", "cost": 24, "revenue": 52 },
+      { "id": "M2", "name": "Apparel Weekend Spotlight", "cost": 18, "revenue": 34 },
+      { "id": "M3", "name": "Home Kitchen Top Slot", "cost": 15, "revenue": 31 },
+      { "id": "M4", "name": "Audio Gear Sponsored Card", "cost": 12, "revenue": 25 },
+      { "id": "M5", "name": "Fitness Tracker Carousel", "cost": 20, "revenue": 38 },
+      { "id": "M6", "name": "Back-to-School Search Boost", "cost": 10, "revenue": 19 }
+    ]
+  }
+}
